@@ -6,9 +6,9 @@
  * Prereq: `ollama pull gemma4` and `ollama serve` on localhost:11434.
  */
 import { describe, expect, it } from "vitest";
-import { getModel } from "../src/models.js";
-import { convertMessages } from "../src/providers/openai-completions.js";
-import type { Context, Model, OpenAICompletionsCompat } from "../src/types.js";
+import { getModel } from "../src/models.ts";
+import { convertMessages } from "../src/providers/openai-completions.ts";
+import type { Context, Model, OpenAICompletionsCompat } from "../src/types.ts";
 
 const RUN = process.env.OLLAMA_INTEGRATION === "1";
 const OLLAMA_HOST = process.env.OLLAMA_HOST ?? "http://localhost:11434";
@@ -18,16 +18,20 @@ const compat: Required<OpenAICompletionsCompat> = {
 	supportsStore: false,
 	supportsDeveloperRole: false,
 	supportsReasoningEffort: false,
-	reasoningEffortMap: {},
 	supportsUsageInStreaming: false,
 	maxTokensField: "max_completion_tokens",
 	requiresToolResultName: false,
 	requiresAssistantAfterToolResult: false,
 	requiresThinkingAsText: false,
+	requiresReasoningContentOnAssistantMessages: false,
+	zaiToolStream: false,
 	thinkingFormat: "openai",
+	cacheControlFormat: "anthropic",
 	openRouterRouting: {},
 	vercelGatewayRouting: {},
 	supportsStrictMode: false,
+	sendSessionAffinityHeaders: false,
+	supportsLongCacheRetention: false,
 };
 
 // 1x1 red PNG (smallest valid PNG)

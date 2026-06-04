@@ -1,22 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { getModel } from "../src/models.js";
-import { convertMessages } from "../src/providers/openai-completions.js";
-import type { Context, Model, OpenAICompletionsCompat } from "../src/types.js";
+import { getModel } from "../src/models.ts";
+import { convertMessages } from "../src/providers/openai-completions.ts";
+import type { Context, Model, OpenAICompletionsCompat } from "../src/types.ts";
 
 const compat: Required<OpenAICompletionsCompat> = {
 	supportsStore: true,
 	supportsDeveloperRole: true,
 	supportsReasoningEffort: true,
-	reasoningEffortMap: {},
 	supportsUsageInStreaming: true,
 	maxTokensField: "max_completion_tokens",
 	requiresToolResultName: false,
 	requiresAssistantAfterToolResult: false,
 	requiresThinkingAsText: false,
+	requiresReasoningContentOnAssistantMessages: false,
+	zaiToolStream: false,
 	thinkingFormat: "openai",
+	cacheControlFormat: "anthropic",
 	openRouterRouting: {},
 	vercelGatewayRouting: {},
 	supportsStrictMode: true,
+	sendSessionAffinityHeaders: false,
+	supportsLongCacheRetention: false,
 };
 
 function buildMultimodalModel(input: ("text" | "image" | "video" | "audio")[]): Model<"openai-completions"> {
