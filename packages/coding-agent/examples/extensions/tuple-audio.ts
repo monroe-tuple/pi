@@ -56,14 +56,14 @@ export default function (pi: ExtensionAPI) {
 	function injectSegment(seg: AudioSegment) {
 		if (!seg.audio) return;
 		const who = seg.user_id ?? "unknown";
-		const dur = seg.duration_ms ?? 0;
 
+		// Keep the per-turn text minimal: the transcription instruction lives in the
+		// system prompt. In history these read as a clean "utterance → transcript"
+		// log (the assistant's past replies are the running transcript context),
+		// rather than repeating an instruction whose audio gets stripped from history.
 		pi.sendUserMessage(
 			[
-				{
-					type: "text",
-					text: `[Live Tuple call audio — speaker user_id=${who}, ${dur}ms. Listen to the attached clip.]`,
-				},
+				{ type: "text", text: `(utterance from user_id=${who})` },
 				// The cherry-picked provider maps mimeType audio/* → audio_url/input_audio.
 				{ type: "image", data: seg.audio, mimeType: `audio/${seg.format ?? "wav"}` },
 			],
