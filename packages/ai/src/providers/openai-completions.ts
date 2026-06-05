@@ -801,15 +801,22 @@ export function convertMessages(
 						} satisfies ChatCompletionContentPartText;
 					}
 					const dataUrl = `data:${item.mimeType};base64,${item.data}`;
-					// video_url and audio_url are non-standard OpenAI extensions supported by
-					// vLLM, Ollama, and other OpenAI-compatible servers hosting multimodal
-					// models (Gemma 3/4, Qwen2.5-Omni). The SDK forwards unknown part types
-					// unchanged, so passing `as any` is safe and intentional.
+					// video_url is a non-standard OpenAI extension supported by vLLM, Ollama,
+					// and other OpenAI-compatible multimodal servers. input_audio is the
+					// OpenAI-standard audio block (data = base64, format = subtype), which
+					// audio-capable servers (e.g. oMLX gemma4_unified) extract for input.
+					// The SDK forwards unknown part types unchanged, so `as any` is safe.
 					if (item.mimeType.startsWith("video/")) {
 						return { type: "video_url", video_url: { url: dataUrl } } as any;
 					}
 					if (item.mimeType.startsWith("audio/")) {
-						return { type: "audio_url", audio_url: { url: dataUrl } } as any;
+						return {
+							type: "input_audio",
+							input_audio: {
+								data: item.data,
+								format: item.mimeType.slice("audio/".length),
+							},
+						} as any;
 					}
 					return {
 						type: "image_url",
