@@ -53,6 +53,90 @@ export default function (pi: ExtensionAPI) {
 		streaming = false;
 	});
 
+	// Transcript-as-reference. Instead of letting the model see a growing chain of
+	// its own past (utterance → transcript) turns — which it autoregressively
+	// *continues*, running away into fabricated turns, and which grows unbounded on
+	// a long/multi-party call — collapse the prior exchanges into one compact,
+	// bounded transcript block carried as text on the current turn, and send only
+	// `system + current`. No assistant-turn chain to extend (kills the runaway);
+	// bounded context (no unbounded growth); recent transcript kept as reference;
+	// only the current clip carries audio.
+	const TRANSCRIPT_WINDOW = 40; // recent transcript lines kept as reference
+
+	pi.on("context", (event) => {
+		const msgs = event.messages as unknown as Array<Record<string, unknown>>;
+		if (!Array.isArray(msgs) || msgs.length === 0) return;
+
+		const textOf = (m: Record<string, unknown>): string => {
+			const c = m?.content;
+			if (typeof c === "string") return c;
+			if (Array.isArray(c)) {
+				return c
+					.filter((p) => (p as { type?: string })?.type === "text")
+					.map((p) => (p as { text?: string }).text ?? "")
+					.join(" ");
+			}
+			return "";
+		};
+
+		// The current (last user) turn is the live task; its audio is preserved.
+		let lastUserIdx = -1;
+		for (let i = msgs.length - 1; i >= 0; i--) {
+			if (msgs[i]?.role === "user") {
+				lastUserIdx = i;
+				break;
+			}
+		}
+		if (lastUserIdx < 0) return;
+
+		let lead = 0;
+		while (lead < msgs.length && msgs[lead]?.role === "system") lead++;
+		const systemMsgs = msgs.slice(0, lead);
+
+		// Fold prior (utterance → transcript) exchanges into reference lines.
+		const transcript: string[] = [];
+		let speaker: string | null = null;
+		for (let i = lead; i < lastUserIdx; i++) {
+			const m = msgs[i];
+			if (m?.role === "user") {
+				const t = textOf(m).match(/user_id=([^\s)]+)/);
+				speaker = t ? t[1] : null;
+			} else if (m?.role === "assistant" && speaker !== null) {
+				const line = textOf(m).trim();
+				if (line) transcript.push(`[${speaker}] ${line}`.slice(0, 240));
+				speaker = null;
+			}
+		}
+
+		const refLines = transcript.slice(-TRANSCRIPT_WINDOW);
+		const refText = refLines.length
+			? `Call transcript so far (most recent ${refLines.length} utterances):\n${refLines.join("\n")}\n\n`
+			: "";
+
+		// Put the transcript reference in the SYSTEM message and keep the current
+		// user turn UNCHANGED. The current turn's audio isn't in its content at
+		// context-event time (pi merges the images onto the original message object
+		// later), so reconstructing the message drops the audio — return the
+		// original object instead. All prior chat turns are dropped.
+		const cur = msgs[lastUserIdx];
+		let sysOut = systemMsgs;
+		if (refText) {
+			if (systemMsgs.length > 0) {
+				const lastSys = systemMsgs[systemMsgs.length - 1];
+				sysOut = [
+					...systemMsgs.slice(0, -1),
+					{ ...lastSys, content: `${textOf(lastSys)}\n\n${refText}`.trimEnd() },
+				];
+			} else {
+				sysOut = [{ role: "system", content: refText.trimEnd() }];
+			}
+		}
+
+		return {
+			messages: [...sysOut, cur] as unknown as typeof event.messages,
+		};
+	});
+
 	function injectSegment(seg: AudioSegment) {
 		if (!seg.audio) return;
 		const who = seg.user_id ?? "unknown";
